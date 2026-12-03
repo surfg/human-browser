@@ -1,0 +1,24 @@
+.venv/
+.venv-desktop/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.DS_Store
+.env
+.env.*
+config.yaml
+recordings/
+lab/recordings/
+input-session*.json
+motor-profile.json
+*.log
+DevToolsActivePort
+.chrome-human/
+chrome/
+.tools/
+# Early design explorations; the selected final preview is included instead.
+design/ninja-onboarding.mockup.html
+design/icons/

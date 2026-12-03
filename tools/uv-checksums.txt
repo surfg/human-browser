@@ -1,0 +1,4 @@
+e419bf07533bdbf48795fc793601c834dd79db57a8c49ce8e25cfe3a8639958d  uv-aarch64-apple-darwin.tar.gz
+153e03197588204c04fc4c81cc4bafbfa4280222a385e4ee36a87aeec0ae63b4  uv-x86_64-apple-darwin.tar.gz
+297b3881fe1adfb922becc2c1613202abb41dc83ea5ff43d472aa087ca1f8683  uv-x86_64-pc-windows-msvc.zip
+f223bcd3fa010174ffeeb885cc1d5334bb81388640c65baa5b8b42b47017337e  uv-aarch64-pc-windows-msvc.zip

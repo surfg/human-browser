@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>HB test page</title>
+<style>
+  body { font: 16px sans-serif; margin: 0; }
+  #top { padding: 40px; }
+  #q { width: 300px; font-size: 16px; }
+  .card { border: 1px solid #ccc; margin: 10px 40px; padding: 10px; width: 400px; }
+  #spacer { height: 2200px; }
+</style></head>
+<body>
+<div id="sticky" style="position:fixed;top:8px;right:8px;background:#eee;padding:6px">Корзина (0)</div>
+<div id="top">
+  <input id="q" placeholder="Поиск товаров">
+  <button id="go">Найти</button>
+</div>
+<div class="card"><b>Кефир 1%</b> <button class="add">В корзину</button></div>
+<div class="card"><b>Молоко 3,2%</b> <button class="add">В корзину</button></div>
+<div id="spacer"></div>
+<button id="far">Оформить заказ</button>
+<script>
+  window.log = { moves: [], clicks: [], keys: [], wheels: 0, trusted: true, added: [] };
+  const L = window.log;
+  addEventListener('mousemove', e => { L.moves.push([e.clientX, e.clientY, performance.now()]); L.trusted &&= e.isTrusted; }, true);
+  addEventListener('click', e => { L.clicks.push({ id: e.target.id, text: e.target.innerText, trusted: e.isTrusted, x: e.clientX, y: e.clientY }); }, true);
+  addEventListener('keydown', e => { L.keys.push({ key: e.key, code: e.code, t: performance.now(), trusted: e.isTrusted }); }, true);
+  addEventListener('wheel', e => { L.wheels++; L.trusted &&= e.isTrusted; }, true);
+  document.querySelectorAll('.add').forEach(b => b.addEventListener('click', () => L.added.push(b.parentElement.querySelector('b').innerText)));
+  document.getElementById('q').addEventListener('keydown', e => { if (e.key === 'Enter') L.submitted = e.target.value; });
+</script>
+</body></html>

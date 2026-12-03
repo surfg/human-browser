@@ -1,0 +1,10 @@
+# Optional local configuration. Copy to the data_dir shown by `human-browser doctor`.
+chrome:
+  binary: null # Discover installed Chrome, or set the executable path.
+  port: 0 # The launcher chooses a free loopback port, remembered only in this profile.
+  profile_dir: null # Dedicated application data directory; never your usual Chrome profile.
+  background: true
+  window_size: [1440, 900]
+security:
+  allow_javascript: false # run_js can read and CHANGE pages when enabled.
+  allow_file_urls: false # The bundled calibration page is the only built-in exception.

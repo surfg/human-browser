@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Input lab</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui;background:#11151d;color:#e8edf5}body{max-width:1080px;margin:28px auto;padding:0 24px}h1{font-size:30px;margin-bottom:8px}p{color:#aebad0;line-height:1.6}button{background:#28354a;color:#fff;border:1px solid #43546f;border-radius:9px;padding:11px 17px;cursor:pointer;font:inherit}button:disabled{opacity:.35;cursor:default}button.primary{background:#3168de}header{display:flex;justify-content:space-between;align-items:center}.badge{color:#8ee4c1}nav{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}#status{min-height:25px;color:#a9c5ff}#stage{position:relative;height:390px;border:1px solid #42516c;border-radius:16px;padding:24px;background:#192231;box-sizing:border-box;overflow:hidden}#stage h2{margin:0 0 14px;font-size:18px}.row{display:flex;gap:20px}.column{flex:1;min-width:0}textarea{box-sizing:border-box;width:100%;height:110px;background:#101823;color:#fff;border:1px solid #50607b;border-radius:8px;padding:12px;font:17px system-ui;resize:none}.targets{display:flex;justify-content:space-between;margin-top:24px}.targets button{min-width:100px}#scroller{height:230px;overflow:auto;border:1px solid #40516c;border-radius:10px;padding:0 16px;overscroll-behavior:contain}#scroller p{padding:15px 0;border-bottom:1px solid #354257}#trail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#clicks{margin-top:15px;color:#9fceff}.panels{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}.panel{border:1px solid #344157;padding:18px;border-radius:12px}.panel h3{margin:0 0 12px}pre{white-space:pre-wrap;line-height:1.7;font:14px system-ui;margin:0}.small{font-size:13px}.legend{color:#65d7b7}#saved{color:#aebad0}a{color:#abc8ff}@media(max-width:750px){.panels{grid-template-columns:1fr}.row{gap:10px}body{padding:0 12px}}
+</style>
+<header><h1>Input lab</h1><span class="badge" id="connection">Connecting…</span></header>
+<p>Record mouse movement, clicks, scrolling and typing inside the test area. Chrome can replay them with your timing. Use practice text: the recording includes what you type.</p>
+<nav><button class="primary" id="record">● Record</button><button id="stop" disabled>■ Stop</button><button id="replay" disabled>↻ Replay</button><button id="apply" disabled>Apply settings</button><button id="export" disabled>Download JSON</button></nav>
+<div id="status" role="status" aria-live="polite">Click Record, then use the test area. Up to 2 minutes. Escape stops recording.</div>
+<section id="stage"><h2>Test area</h2><div class="row"><div class="column"><textarea id="text" placeholder="For example: The weather is good today. Correct a couple of letters by hand."></textarea><div class="targets"><button id="left" data-target="Left">Left</button><button id="right" data-target="Right">Right</button></div><div id="clicks">Clicks: —</div></div><div class="column"><div id="scroller" tabindex="0"><p>Scroll this list ↓</p><p>One · watch the movement</p><p>Two · change direction</p><p>Three · pause for a moment</p><p>Four · come back</p><p>Five · end of the list</p></div></div></div><canvas id="trail"></canvas></section>
+<p class="small legend">Green trail: your recording. Blue trail: replay. Keep the mouse still and the window size unchanged during replay. Escape stops it.</p>
+<div class="panels"><div class="panel"><h3>Your recording</h3><pre id="original">No recording yet.</pre></div><div class="panel"><h3>Chrome replay</h3><pre id="result">A comparison will appear here after replay.</pre></div></div>
+<p class="small" id="saved">The recording stays in page memory. Apply settings saves only numerical movement, typing and scrolling settings on this computer. Download JSON exports the full recording, including text; keep it private. This measures input events and does not test whether bot checks can be passed.</p>
+<script>
+(() => {
+const $=id=>document.getElementById(id), stage=$('stage'), canvas=$('trail'), ctx=canvas.getContext('2d');
+let mode='idle', original=null, events=[], started=0, clicks=[], timer=null, observed=[], trace={}, recordGeometry=null;
+const geometry=()=>{const r=stage.getBoundingClientRect();return {width:innerWidth,height:innerHeight,x:r.x,y:r.y,w:r.width,h:r.height,dpr:devicePixelRatio}};
+const finalState=()=>({text:$('text').value,clicks:[...clicks],scroll:$('scroller').scrollTop,textScroll:$('text').scrollTop});
+function reset(){ $('text').value='';$('text').scrollTop=0;$('scroller').scrollTop=0;clicks=[];$('clicks').textContent='Clicks: —'; document.activeElement?.blur();trace={}; }
+function clearCanvas(){canvas.width=stage.clientWidth;canvas.height=stage.clientHeight;trace={};}
+function draw(e,color){if(e.type!=='mousemove')return;const r=stage.getBoundingClientRect(),p=[e.x-r.x,e.y-r.y],last=trace[color];if(last){ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(...last);ctx.lineTo(...p);ctx.stroke()}trace[color]=p;}
+function controls(){ $('record').disabled=mode!=='idle';$('stop').disabled=mode==='idle';$('replay').disabled=mode!=='idle'||!original;$('export').disabled=mode!=='idle'||!original;$('apply').disabled=mode!=='idle'||!original; }
+function summary(list){const moves=list.filter(e=>e.type==='mousemove'), downs=list.filter(e=>e.type==='keydown'&&!e.repeat),held=new Set();let overlap=0;for(const e of list){if(e.type==='keydown'&&!e.repeat){if(held.size)overlap++;held.add(e.code)}if(e.type==='keyup')held.delete(e.code)}const gaps=downs.slice(1).map((e,i)=>e.t-downs[i].t).sort((a,b)=>a-b);return `Events: ${list.length}\nMouse moves: ${moves.length} · key presses: ${downs.length}\nBackspace: ${downs.filter(e=>e.key==='Backspace').length}\nPresses while another key was held: ${overlap}\nMedian typing interval: ${gaps.length?Math.round(gaps[Math.floor(gaps.length/2)])+' ms':'—'}`;}
+function stop(){if(mode==='record'){clearTimeout(timer);original={version:1,geometry:recordGeometry,events:events.slice(),duration:performance.now()-started,final:finalState()};mode='idle';$('original').textContent=summary(original.events)+`\nDuration: ${(original.duration/1000).toFixed(1)} s`;$('status').textContent='Recording ready. Click Replay. The test area will be cleared first.';}else if(mode==='pending'){window.lab.requested=false;mode='idle';$('status').textContent='Replay cancelled.';}else if(mode==='replay'){window.lab.cancel=true;$('status').textContent='Stopping replay…';} controls();}
+function record(){reset();clearCanvas();original=null;events=[];recordGeometry=geometry();started=performance.now();mode='record';$('result').textContent='Waiting for replay.';$('status').textContent='Recording inside the test area. Press Escape or click Stop to finish.';controls();timer=setTimeout(stop,120000);}
+const types=['mousemove','mousedown','mouseup','wheel','keydown','keyup','beforeinput','input','focusin','focusout','scroll'];
+for(const type of types) stage.addEventListener(type,e=>{
+ if(mode!=='record'&&mode!=='replay')return;
+ const item={type,t:performance.now()-started,target:e.target.id,trusted:e.isTrusted,focus:document.hasFocus(),visibility:document.visibilityState};
+ if(type.startsWith('mouse')||type==='wheel')Object.assign(item,{x:e.clientX,y:e.clientY,button:e.button,buttons:e.buttons,detail:e.detail,modifiers:(e.altKey?1:0)|(e.ctrlKey?2:0)|(e.metaKey?4:0)|(e.shiftKey?8:0)});
+ if(type==='wheel')Object.assign(item,{dx:e.deltaX,dy:e.deltaY,deltaMode:e.deltaMode});
+ if(type==='keydown'||type==='keyup')Object.assign(item,{key:e.key,code:e.code,keyCode:e.keyCode,repeat:e.repeat,location:e.location,modifiers:(e.altKey?1:0)|(e.ctrlKey?2:0)|(e.metaKey?4:0)|(e.shiftKey?8:0)});
+ if(type==='input'||type==='beforeinput')Object.assign(item,{data:e.data,inputType:e.inputType,composing:e.isComposing});
+ if(type==='scroll')item.scrollTop=e.target.scrollTop;
+ (mode==='record'?events:observed).push(item);draw(item,mode==='record'?'#65d7b7':'#72a8ff');
+ if(mode==='record'&&events.length>=30000)stop();
+},true);
+stage.addEventListener('click',e=>{if(e.target.dataset.target){clicks.push(e.target.dataset.target);$('clicks').textContent='Clicks: '+clicks.join(' → ')}});
+// Keep browser shortcuts and focus traversal out of this bounded experiment.
+addEventListener('keydown',e=>{if(mode!=='idle'&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();stop();return}if(mode!=='idle'&&(e.key==='Tab'||((e.metaKey||e.ctrlKey)&&!['a','Shift','Control','Meta','Alt'].includes(e.key))))e.preventDefault();},true);
+addEventListener('resize',()=>{if(mode==='record'){stop();original=null;$('status').textContent='The window size changed. Record again.';controls()}if(mode==='replay')window.lab.cancel=true;});
+addEventListener('blur',()=>{if(mode==='record')stop();});
+$('record').onclick=record;$('stop').onclick=stop;
+$('replay').onclick=()=>{if(JSON.stringify(geometry())!==JSON.stringify(original.geometry)){$('status').textContent='The test area moved or changed size. Restore the previous window size or record again.';return}window.lab.requested=true;mode='pending';controls();$('status').textContent='Preparing replay…';};
+$('apply').onclick=()=>{window.lab.applyRequested=true;$('status').textContent='Applying settings…';};
+$('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({recording:original,replay:window.lab.lastReport},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='input-session.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+window.lab={applyRequested:false,calibrated(message){$('status').textContent=message;},requested:false,cancel:false,lastReport:null,ready:true,record,stop,getRecording:()=>original,
+ begin(){reset();clearCanvas();original.events.forEach(e=>draw(e,'#65d7b7'));trace={};observed=[];started=performance.now();mode='replay';this.cancel=false;$('status').textContent='Chrome is replaying your recording… Escape cancels.';controls()},
+ finish(report){this.lastReport={...report,events:observed,final:finalState()};mode='idle';const f=finalState(),sameText=f.text===original.final.text,sameClicks=JSON.stringify(f.clicks)===JSON.stringify(original.final.clicks);$('result').textContent=summary(observed)+`\nText: ${sameText?'matched':'DID NOT match'}\nClicks: ${sameClicks?'matched':'DID NOT match'}\nScroll difference: ${Math.round(f.scroll-original.final.scroll)} px\nSend delay p95: ${report.lateP95??'—'} ms\n${report.error||'Replay complete.'}`;$('status').textContent=report.error||'Done. Send delay is measured before the Chrome command; page events are shown separately.';controls()},
+ heartbeat(){this.lastBeat=Date.now();$('connection').textContent='Chrome connected'},
+ mode:()=>mode};
+setInterval(()=>{if(Date.now()-(window.lab.lastBeat||0)>3500){$('connection').textContent='Replay runner disconnected';if(mode==='pending'){mode='idle';window.lab.requested=false;controls()}}},1000);
+})();
+</script></html>

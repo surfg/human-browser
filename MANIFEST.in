@@ -1,0 +1,11 @@
+include README.md GITHUB_DESCRIPTION.md SECURITY.md LICENSE config.example.yaml uv.lock requirements.lock
+include Start-Mac.command Start-Windows.bat .gitattributes
+recursive-include human_browser/assets *.html *.css *.js *.svg
+include tools/bootstrap.sh tools/bootstrap.ps1 tools/uv-checksums.txt
+recursive-include tests *.py *.html
+include tools/package_source.py tools/setup.py
+include tools/build_macos.py tools/package_macos.py tools/desktop_worker.py
+recursive-include desktop *.swift
+include design/shinobi-final.mockup.html
+recursive-include brand *.svg *.png *.icns *.ico
+global-exclude *.pyc

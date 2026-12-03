@@ -1,0 +1,45 @@
+name: Source installation and tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install from the macOS source launcher
+        if: runner.os == 'macOS'
+        run: bash Start-Mac.command --prepare-only
+      - name: Install from the Windows source launcher
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\tools\bootstrap.ps1 -PrepareOnly
+      - name: Test and package on macOS
+        if: runner.os == 'macOS'
+        run: |
+          export UV_PYTHON_INSTALL_DIR="$PWD/.tools/python"
+          export UV_CACHE_DIR="$PWD/.tools/cache"
+          .tools/uv-0.13.10/uv sync --locked --extra dev
+          .venv/bin/python -m pytest -m 'not integration'
+          .venv/bin/python tools/package_source.py
+      - name: Test and package on Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:UV_PYTHON_INSTALL_DIR = Join-Path $PWD '.tools\python'
+          $env:UV_CACHE_DIR = Join-Path $PWD '.tools\cache'
+          & .\.tools\uv-0.13.10\uv.exe sync --locked --extra dev
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\.venv\Scripts\python.exe -m pytest -m 'not integration'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\.venv\Scripts\python.exe tools/package_source.py
+          exit $LASTEXITCODE
